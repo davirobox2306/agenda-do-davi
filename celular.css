@@ -1,0 +1,87 @@
+/* Agenda do Davi (celular): mesmo visual do PC, arrumado para a tela do celular. */
+html, body { height: auto; min-height: 100%; font-size: 15px; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+body { padding-top: env(safe-area-inset-top); }
+#app { display: block; height: auto; min-height: 100vh; max-width: 760px; margin: 0 auto; }
+
+#topo-celular { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 6px; padding: 10px 10px 8px 14px; background: var(--fundo); }
+#topo-celular .logo { padding: 0; font-size: 19px; gap: 8px; }
+#topo-celular #sync { flex: 1; min-width: 0; justify-content: flex-end; padding: 0 4px; }
+#topo-celular #sync-texto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#topo-celular .botao { width: 40px; height: 40px; padding: 0; font-size: 20px; display: grid; place-items: center; flex: none; }
+#bt-sync { background: var(--cartao); color: var(--verde); }
+
+#lateral { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; width: auto; flex-direction: row; gap: 2px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid #26282C; }
+#lateral .espaco { display: none; }
+.nav { flex: 1; flex-direction: column; justify-content: center; gap: 1px; padding: 7px 2px; font-size: 12.5px; text-align: center; border-radius: 12px; min-height: 52px; }
+.nav.ativo { box-shadow: inset 0 3px 0 var(--verde); }
+.nav .badge { font-size: 11px; min-height: 13px; }
+.badge.apagado { font-size: 9.5px; }
+
+#principal { display: block; padding: 4px 12px calc(84px + env(safe-area-inset-bottom)); }
+.caixa-rapida { padding: 2px 6px 2px 14px; }
+#campo { font-size: 16px; padding: 13px 0; }
+#bt-detalhes { padding: 8px 10px; }
+#previa { margin: 6px 10px 8px; }
+.visao.ativa { display: block; }
+.rola { overflow: visible; padding-right: 0; }
+h1 { font-size: 23px; }
+.topo { margin: 4px 2px 12px; }
+.xp { width: 100%; }
+
+.cartao { padding: 12px 12px 12px 15px; cursor: pointer; }
+.marca { width: 28px; height: 28px; margin: -3px 0; }
+.marca svg { width: 14px; height: 14px; }
+.acoes { display: none; }
+.titulo { font-size: 15.5px; }
+.chip { font-size: 11.5px; }
+
+@media (hover: none) {
+  .cartao:hover { background: var(--cartao); }
+  .cartao.feita:hover { background: var(--painel); }
+  .marca:hover { background: transparent; }
+  .marca:hover svg { visibility: hidden; }
+  .feita .marca:hover { background: var(--verde); }
+  .feita .marca:hover svg { visibility: visible; }
+  .cartao:active { background: var(--cartao-hover); }
+}
+
+/* semana: um dia embaixo do outro */
+.semana-topo { flex-wrap: wrap; }
+.semana-topo h1 { font-size: 19px; }
+.semana-topo .botao { padding: 9px 12px; }
+.dica { display: none; }
+.grade { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.dia { padding: 10px 10px 4px; }
+.dia-cab { font-size: 14.5px; padding: 0 2px 8px; }
+.dia-cab button { font-size: 22px; padding: 0 10px; }
+.dia .rola:empty::after { content: "Nada marcado"; display: block; color: var(--apagado); font-size: 12.5px; padding: 0 2px 8px; }
+.dia .cartao { padding: 10px 10px 10px 13px; gap: 10px; }
+.dia .marca { width: 24px; height: 24px; }
+.dia .marca svg { width: 12px; height: 12px; }
+.dia .titulo { font-size: 14.5px; }
+
+/* tarefas: colunas uma embaixo da outra */
+.filtros { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.filtro { flex: none; padding: 7px 14px; font-size: 13px; }
+.colunas { display: flex; flex-direction: column; gap: 10px; }
+
+/* rotina: quadradinhos embaixo do cartão */
+.linha-rotina { flex-wrap: wrap; gap: 0; background: var(--painel); border-radius: 16px; padding: 6px 6px 8px; margin-bottom: 8px; }
+.linha-rotina .cartao { flex-basis: 100%; margin-bottom: 6px; }
+.quadros { grid-template-columns: repeat(7, 34px); gap: 3px 6px; margin: 0 auto; }
+.quadro { width: 34px; height: 26px; border-radius: 7px; }
+
+.cards3 { grid-template-columns: 1fr; }
+
+#aviso { position: fixed; left: 12px; right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); justify-content: space-between; }
+
+/* menus viram uma folha que sobe de baixo */
+.menu { left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom)) !important; min-width: 0; padding: 8px; border-radius: 18px; z-index: 30; }
+.menu button { padding: 14px 14px; font-size: 15.5px; }
+.menu button[hidden] { display: none; }
+
+dialog { width: calc(100vw - 20px); max-width: 520px; padding: 18px; max-height: calc(100vh - 30px); }
+dialog input, dialog textarea { font-size: 16px; padding: 11px 12px; }
+.linha2 { gap: 10px; }
+.atalhos-data button { padding: 9px 12px; font-size: 13px; }
+.botoes .botao { padding: 12px 18px; }
