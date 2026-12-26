@@ -15,7 +15,7 @@ let visao = 'hoje';
 let semanaVista = L.segunda(L.hoje());
 let filtroArea = null;
 let foto = null; // para desfazer
-let geracao = 1;
+let geracao = Date.now(); // nunca repete, nem depois de fechar e abrir
 let diaVisto = L.hoje();
 const avisados = new Set();
 
@@ -68,7 +68,9 @@ async function salvar() {
   if (planilhaLigada() && temPendencias()) { clearTimeout(atrasoSync); atrasoSync = setTimeout(sincronizar, 3000); }
 }
 const achar = (id) => dados.tarefas.find((t) => t.id === id);
-const temPendencias = () => Object.keys(dados.alteradas).length + Object.keys(dados.excluidas).length + Object.keys((dados.habitos && dados.habitos.mud) || {}).length > 0;
+const temPendencias = () => !!dados.habitosMudou || Object.keys(dados.alteradas).length + Object.keys(dados.excluidas).length > 0;
+/** Rotina e peso: guarda e avisa a planilha que tem coisa nova. */
+function salvarHabitos() { dados.habitosMudou = geracao++; return salvar(); }
 const planilhaLigada = () => !!(dados.config.planilhaLink && dados.config.planilhaChave);
 
 function alternar(id, dia) {
@@ -215,14 +217,6 @@ function renderHoje(h) {
     + '</div>';
 }
 
-/** Creatina, louça, jejum (os de sim ou não): sempre em todos os dias da Semana. Só dá para marcar de quando começou até hoje. */
-function fixosDoDia(d, h) {
-  return '<div class="fixos">' + H.visiveis(dados.habitos).filter((x) => x.tipo === 'calendario').map((x) => {
-    const v = H.valor(x, d), trava = d > h || d < x.desde;
-    return '<div class="fixo" style="--cor:' + esc(x.cor) + '"><span>' + esc(x.nome) + '</span>' + ['sim', 'nao'].map((k, i) => '<button class="' + (v === k ? k : '') + '" aria-pressed="' + (v === k) + '"'
-      + (trava ? ' disabled' : '') + ' data-acao="hab-marcar" data-id="' + esc(x.id) + '" data-dia="' + d + '" data-valor="' + (v === k ? '' : k) + '" title="' + esc(x.rotulos[i]) + '" aria-label="' + esc(x.nome + ': ' + x.rotulos[i]) + '">' + (i ? '✕' : '✓') + '</button>').join('') + '</div>';
-  }).join('') + '</div>';
-}
 function renderSemana(h) {
   const fim = L.somar(semanaVista, 6);
   const esta = semanaVista === L.segunda(h);
@@ -234,7 +228,6 @@ function renderSemana(h) {
     dias += '<div class="dia' + (d === h ? ' hoje' : '') + (d < h ? ' passado' : '') + '" data-soltar="' + d + '">'
       + '<div class="dia-cab"><span>' + L.NOMES_CURTOS[i].charAt(0).toUpperCase() + L.NOMES_CURTOS[i].slice(1) + ' <span class="data">' + L.ddmm(d) + (faltam ? ' · ' + faltam : '') + '</span></span>'
       + '<button data-acao="nova-no-dia" data-dia="' + d + '" title="Nova tarefa neste dia" aria-label="Nova tarefa neste dia">+</button></div>'
-      + fixosDoDia(d, h)
       + '<div class="rola">' + lista.map((t) => cartao(t, d, 'compacto')).join('') + '</div></div>';
   }
   $('#v-semana').innerHTML = '<div class="semana-topo"><h1>' + (esta ? 'Esta semana · ' : 'Semana de ') + L.ddmm(semanaVista) + ' a ' + L.ddmm(fim) + '</h1>'
@@ -283,23 +276,16 @@ const acharHabito = (id) => H.visiveis(dados.habitos).find((x) => x.id === id);
 const nomeValor = (x, v) => (v === 'sim' ? x.rotulos[0] : v === 'nao' ? x.rotulos[1] : 'não marcado');
 
 function marcarHabito(id, dia, v) {
-  const x = acharHabito(id);
-  if (H.marcar(x, dia, v)) salvarHabito(x, dia);
-}
-/** Salva o dia a dia e manda para o outro aparelho (se a planilha estiver ligada). */
-function salvarHabito(x, dia) {
-  H.anotar(dados.habitos, x, dia);
-  api.salvar(dados); render();
-  if (planilhaLigada()) { clearTimeout(atrasoSync); atrasoSync = setTimeout(sincronizar, 3000); }
+  if (H.marcar(acharHabito(id), dia, v)) salvarHabitos();
 }
 function criarHabito(nome) {
   nome = nome.charAt(0).toUpperCase() + nome.slice(1);
   foto = null;
   const igual = dados.habitos.lista.find((x) => simples(x.nome) === simples(nome));
   if (igual && !igual.oculto) { avisar('Já existe: ' + igual.nome); return; }
-  if (igual) { igual.oculto = false; igual.desde = L.hoje(); } else dados.habitos.lista.push(H.criar(nome, { cor: H.corLivre(dados.habitos) }));
+  if (igual) { igual.oculto = false; igual.desde = L.hoje(); igual.mudou = Date.now(); } else dados.habitos.lista.push(H.criar(nome, { cor: H.corLivre(dados.habitos), mudou: Date.now() }));
   diaDiario = '';
-  salvarHabito(dados.habitos.lista.find((x) => simples(x.nome) === simples(nome)), '*');
+  salvarHabitos();
   avisar('No dia a dia: ' + nome + ' (só conta, não cobra)');
 }
 function linhaHabito(x, dia, tirar) {
@@ -669,37 +655,37 @@ async function sincronizar() {
   if (sincronizando) { deNovo = true; return; }
   sincronizando = true; deNovo = false; ultimaSync = Date.now();
   statusPlanilha('Sincronizando…', 'girando');
+  const habGer = dados.habitosMudou;
   const alt = Object.assign({}, dados.alteradas), exc = Object.assign({}, dados.excluidas);
   const copia = JSON.parse(JSON.stringify(dados.tarefas));
   const pedido = { link: dados.config.planilhaLink, chave: dados.config.planilhaChave };
   let r = await api.planilha(pedido);
-  let resultado = null, textoHab = '';
-  const mudHab = Object.assign({}, dados.habitos.mud);
-  // o dia a dia viaja numa linha própria, que nunca aparece como tarefa
-  const separar = (lista) => { const l = lista.find((t) => t.id === H.LINHA); textoHab = l ? String(l.notas || '') : ''; return lista.filter((t) => t.id !== H.LINHA); };
+  let resultado = null;
   if (r.ok) {
-    r.tarefas = separar(r.tarefas);
-    const habNovo = H.paraTexto(H.juntar(JSON.parse(JSON.stringify(dados.habitos)), textoHab));
     resultado = L.mesclar(r.tarefas.map(L.daPlanilha).filter(Boolean), copia, new Set(Object.keys(alt)), new Set(Object.keys(exc)));
-    if (Object.keys(alt).length || Object.keys(exc).length || habNovo !== textoHab) {
-      const linhaHab = { id: H.LINHA, titulo: 'Dia a dia (não apagar)', area: 'Agenda', data: '', hora: '', situacao: 'Feito', concluida: '', notas: habNovo, repete: '', feitosEm: '' };
-      r = await api.planilha(Object.assign({}, pedido, { tarefas: resultado.map(L.paraPlanilha).concat(linhaHab) }));
-      if (r.ok) r.tarefas = separar(r.tarefas);
+    // vai só o que mudou aqui: o que o outro aparelho mandou nesse meio tempo não se perde
+    let envio = null;
+    if (r.versao < 3) { if (Object.keys(alt).length || Object.keys(exc).length) envio = { tarefas: resultado.map(L.paraPlanilha) }; }
+    else {
+      H.juntar(dados.habitos, r.habitos);
+      const m = { mudadas: resultado.filter((t) => alt[t.id]).map(L.paraPlanilha), excluidas: Object.keys(exc), habitos: H.faltaMandar(dados.habitos, r.habitos) };
+      if (m.mudadas.length || m.excluidas.length || m.habitos.length) envio = m;
+    }
+    if (envio) {
+      r = await api.planilha(Object.assign({}, pedido, { envio }));
       resultado = r.ok ? L.mesclar(r.tarefas.map(L.daPlanilha).filter(Boolean), resultado, new Set(), new Set()) : null;
+      if (r.ok && r.versao >= 3) H.juntar(dados.habitos, r.habitos);
     }
   }
   sincronizando = false;
   if (resultado) {
+    if (dados.habitosMudou === habGer) delete dados.habitosMudou;
     for (const [id, g] of Object.entries(alt)) if (dados.alteradas[id] === g) delete dados.alteradas[id];
     for (const [id, g] of Object.entries(exc)) if (dados.excluidas[id] === g) delete dados.excluidas[id];
     dados.tarefas = L.mesclar(resultado, dados.tarefas, new Set(Object.keys(dados.alteradas)), new Set(Object.keys(dados.excluidas)));
-    const hs = dados.habitos;
-    for (const [k, g] of Object.entries(mudHab)) if (hs.mud && hs.mud[k] === g) delete hs.mud[k];
-    if (textoHab) { H.juntar(hs, textoHab); hs.ligado = true; }
     await api.salvar(dados);
-    render();
-    const temRotina = dados.tarefas.some(L.rotina);
-    statusPlanilha('Planilha em dia às ' + L.agoraHHMM() + (r.versao < 2 && temRotina ? ' (rotina só no PC)' : ''), 'ok');
+    if (!document.activeElement || !document.activeElement.matches('input[data-peso]')) render(); // não apaga o peso que está sendo digitado
+    statusPlanilha('Planilha em dia às ' + L.agoraHHMM() + (r.versao < 3 ? ' (só tarefas: script antigo)' : ''), 'ok');
   } else if (r.semInternet) statusPlanilha('Sem internet: salvo no PC', 'mal');
   else statusPlanilha('Planilha: ' + r.erro, 'erro');
   if (deNovo || (resultado && temPendencias())) { clearTimeout(atrasoSync); atrasoSync = setTimeout(sincronizar, 3000); }
@@ -713,20 +699,28 @@ function ligarPlanilha() {
 $('#form-planilha').addEventListener('submit', async (e) => {
   if (!e.submitter || e.submitter.value !== 'ok') return;
   e.preventDefault();
-  const f = e.target, link = f.link.value.trim(), chave = f.chave.value.trim();
+  const f = e.target, tudo = f.link.value + ' ' + f.chave.value;
+  // aceita o código copiado do outro aparelho (link e chave juntos) colado em qualquer campo
+  const mLink = tudo.match(/https?:\/\/\S+/), mChave = tudo.replace(/https?:\/\/\S+/, ' ').match(/\S+/);
+  const link = mLink ? mLink[0] : f.link.value.trim(), chave = mChave ? mChave[0] : '';
   if (!link && !chave) {
-    dados.config.planilhaLink = ''; dados.config.planilhaChave = ''; dados.habitos.ligado = false;
+    dados.config.planilhaLink = ''; dados.config.planilhaChave = '';
     await api.salvar(dados); statusPlanilha('Planilha não ligada', ''); $('#dlg-planilha').close(); return;
   }
   $('#planilha-erro').textContent = 'Testando…';
   const r = await api.planilha({ link, chave });
   if (!r.ok) { $('#planilha-erro').textContent = 'Não deu certo: ' + r.erro; return; }
-  if (dados.config.planilhaLink !== link) dados.habitos.ligado = false;
   dados.config.planilhaLink = link; dados.config.planilhaChave = chave;
   await api.salvar(dados);
   $('#dlg-planilha').close();
   avisar('Planilha ligada: ' + r.tarefas.length + ' tarefas lá.');
   sincronizar();
+});
+
+$('#planilha-copiar').addEventListener('click', async () => {
+  if (!planilhaLigada()) { $('#planilha-erro').textContent = 'Ligue este aparelho primeiro; depois copie o código para o outro.'; return; }
+  try { await navigator.clipboard.writeText(dados.config.planilhaLink + ' ' + dados.config.planilhaChave); $('#planilha-erro').textContent = 'Código copiado. No outro aparelho, abra esta mesma tela e cole no campo Link. Não mande para mais ninguém.'; }
+  catch (e) { $('#planilha-erro').textContent = 'Não consegui copiar.'; }
 });
 
 // ------------------------------------------------------------ avisos
@@ -993,7 +987,7 @@ function ligarEventos() {
         case 'sem-prox': semanaVista = L.somar(semanaVista, 7); render(); break;
         case 'sem-esta': semanaVista = L.segunda(L.hoje()); render(); break;
         case 'hab-marcar': marcarHabito(b.dataset.id, b.dataset.dia, b.dataset.valor); break;
-        case 'hab-tirar': { const x = acharHabito(b.dataset.id); if (confirm('Tirar "' + x.nome + '" do dia a dia?')) { x.oculto = true; salvarHabito(x, '*'); } break; }
+        case 'hab-tirar': { const x = acharHabito(b.dataset.id); if (confirm('Tirar "' + x.nome + '" do dia a dia?')) { x.oculto = true; x.mudou = Date.now(); salvarHabitos(); } break; }
         case 'diario-ant': diaDiario = L.somar(diaDiario || L.hoje(), -1); render(); break;
         case 'diario-prox': diaDiario = L.somar(diaDiario || L.hoje(), 1); render(); break;
         case 'rel-modo': modoRel = b.dataset.modo; iniRel = H.periodo(modoRel, L.hoje()).ini; render(); break;
@@ -1059,8 +1053,7 @@ function ligarEventos() {
     if (s) { din().regras[s.dataset.cat] = s.value; api.salvar(dados); renderDinheiro(); avisar('Agora "' + s.value + '" para esse tipo de lançamento.'); return; }
     const ps = e.target.closest('input[data-peso]');
     if (ps) {
-      const x = acharHabito(ps.dataset.peso);
-      if (H.marcar(x, ps.dataset.dia, ps.value)) salvarHabito(x, ps.dataset.dia); else { foto = null; render(); avisar('Peso em kg, por exemplo: 72,5'); }
+      if (H.marcar(acharHabito(ps.dataset.peso), ps.dataset.dia, ps.value)) salvarHabitos(); else { foto = null; render(); avisar('Peso em kg, por exemplo: 72,5'); }
       return;
     }
     const i = e.target.closest('input[data-din]');

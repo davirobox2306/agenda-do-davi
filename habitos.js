@@ -18,7 +18,7 @@
       desde: L.hoje(), oculto: false, dias: {} }, CONHECIDOS[nome], campos || {});
   }
   function padrao() {
-    return { v: 3, lembrouEm: '', relatorioVisto: '', lista: [criar('Tomar creatina'), criar('Lavar a louça'), criar('Jejum'),
+    return { v: 2, lembrouEm: '', relatorioVisto: '', lista: [criar('Tomar creatina'), criar('Lavar a louça'), criar('Jejum'),
       criar('Água', { rotulos: ['Bebi muita', 'Bebi pouca'] }), criar('Peso')] };
   }
   /** Cor menos usada, para um item novo não repetir a de outro. */
@@ -35,72 +35,21 @@
       x.tipo = x.tipo || k.tipo || 'calendario'; x.cor = x.cor || k.cor || corLivre(hs); mudou = true;
     }
     if (!hs.v) { hs.v = 2; mudou = true; if (!hs.lista.some((x) => x.tipo === 'peso')) hs.lista.push(criar('Peso')); }
-    // creatina, louça e jejum são fixos: aparecem em todos os dias da Semana
-    if (hs.v < 3) {
-      hs.v = 3; mudou = true;
-      for (const nome of ['Tomar creatina', 'Lavar a louça', 'Jejum']) {
-        const x = hs.lista.find((y) => chave(y.nome) === chave(nome));
-        if (!x) hs.lista.push(criar(nome)); else x.oculto = false;
-      }
-    }
     return mudou;
-  }
-
-  // ------------------------------------------------------------ dia a dia pela planilha: vai tudo numa linha só, nas Notas
-  const LINHA = 'diaadia';
-  const chave = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
-  /** Anota o que mudou neste aparelho e ainda não foi. dia = '*' quando mudou o item (criou, tirou). */
-  function anotar(hs, x, dia) { if (!hs.mud) hs.mud = {}; hs.mud[chave(x.nome) + '|' + dia] = (hs.ger = (hs.ger || 0) + 1); }
-  const corte = () => L.somar(L.hoje(), -800); // a célula da planilha tem limite de tamanho
-  function paraTexto(hs) {
-    const c = corte();
-    return JSON.stringify({ v: 1, l: hs.lista.slice().sort((a, b) => (chave(a.nome) < chave(b.nome) ? -1 : 1)).map((x) => [x.nome, x.tipo, x.cor, x.desde, x.oculto ? 1 : 0, x.rotulos,
-      Object.keys(x.dias || {}).filter((d) => d >= c).sort().map((d) => d.slice(2).replace(/-/g, '') + (x.dias[d] === 'sim' ? 's' : x.dias[d] === 'nao' ? 'n' : x.dias[d])).join(' ')]) });
-  }
-  function deTexto(texto) {
-    try {
-      const j = JSON.parse(texto);
-      if (!Array.isArray(j.l)) return null;
-      return j.l.filter((a) => Array.isArray(a) && chave(a[0])).map((a) => {
-        const dias = {};
-        for (const p of String(a[6] || '').split(' ')) {
-          const m = p.match(/^(\d\d)(\d\d)(\d\d)(s|n|\d+(\.\d+)?)$/); if (!m) continue;
-          dias['20' + m[1] + '-' + m[2] + '-' + m[3]] = m[4] === 's' ? 'sim' : m[4] === 'n' ? 'nao' : Number(m[4]);
-        }
-        return { nome: String(a[0]), tipo: ['calendario', 'pizza', 'peso'].includes(a[1]) ? a[1] : 'calendario', cor: /^#[0-9a-f]{6}$/i.test(a[2]) ? a[2] : CORES[0],
-          desde: /^\d{4}-\d{2}-\d{2}$/.test(a[3]) ? a[3] : L.hoje(), oculto: !!a[4],
-          rotulos: Array.isArray(a[5]) && a[5].length === 2 ? a[5].map(String) : ['Sim', 'Não'], dias };
-      });
-    } catch (e) { return null; }
-  }
-  /** Junta o que veio da planilha: o que mudou aqui e ainda não foi vence; o resto vem de lá. */
-  function juntar(hs, texto) {
-    const deLa = deTexto(texto);
-    if (!deLa) return hs;
-    const primeira = !hs.ligado, mud = hs.mud || {}, c = corte();
-    for (const r of deLa) {
-      const k = chave(r.nome), x = hs.lista.find((y) => chave(y.nome) === k);
-      if (!x) { hs.lista.push(criar(r.nome, r)); continue; }
-      const dias = {}, daqui = x.dias || {};
-      for (const d of Object.keys(r.dias)) if (!mud[k + '|' + d]) dias[d] = r.dias[d];
-      for (const d of Object.keys(daqui)) if (primeira || d < c || mud[k + '|' + d]) dias[d] = daqui[d];
-      x.dias = dias;
-      if (!mud[k + '|*']) Object.assign(x, { tipo: r.tipo, cor: r.cor, rotulos: r.rotulos, oculto: r.oculto, desde: primeira && x.desde < r.desde ? x.desde : r.desde });
-    }
-    return hs;
   }
   const visiveis = (hs) => ((hs && hs.lista) || []).filter((x) => !x.oculto);
   const valor = (x, dia) => (x.dias && x.dias[dia]) || '';
   function marcar(x, dia, v) {
     if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(dia) || dia > L.hoje() || dia < x.desde) return false;
     if (!x.dias) x.dias = {};
+    const guardar = () => { (x.quando = x.quando || {})[dia] = Date.now(); return true; };
     if (x.tipo === 'peso') {
       const t = String(v == null ? '' : v).trim(), n = Math.round(Number(t.replace(',', '.')) * 10) / 10;
       if (!t) delete x.dias[dia]; else if (n >= 20 && n <= 400) x.dias[dia] = n; else return false;
-      return true;
+      return guardar();
     }
     if (v === 'sim' || v === 'nao') x.dias[dia] = v; else delete x.dias[dia];
-    return true;
+    return guardar();
   }
   function diasSim(x, ini, fim) {
     let n = 0;
@@ -170,6 +119,70 @@
     const d = L.deIso(ini.slice(0, 8) + '01'); d.setMonth(d.getMonth() + n); return L.iso(d);
   }
 
-  const H = { LINHA, anotar, paraTexto, juntar, criar, padrao, corLivre, atualizar, constancia, media, tarefasDoDia, deDez, pesos, visiveis, valor, marcar, diasSim, diasValendo, tarefasDe, rotinaDe, periodo, andar };
+  // ------------------------------------------------------------ passar entre PC e celular
+  // Cada linha: { i: item, d: dia ('' = o próprio item), v: valor, q: quando mudou }. Vale a mudança mais nova.
+  // O item é achado pelo nome, porque o id é diferente em cada aparelho.
+  const chaveDe = (nome) => String(nome).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
+  const DIA = /^\d{4}-\d{2}-\d{2}$/;
+  const texto = (v) => String(v == null ? '' : v);
+  const ficha = (x) => JSON.stringify({ nome: x.nome, rotulos: x.rotulos, tipo: x.tipo, cor: x.cor, desde: x.desde, oculto: !!x.oculto });
+  function linhas(hs) {
+    const s = [];
+    for (const x of hs.lista) {
+      const i = chaveDe(x.nome), q = x.quando || {};
+      s.push({ i, d: '', v: ficha(x), q: x.mudou || 0 });
+      for (const d of new Set([...Object.keys(x.dias || {}), ...Object.keys(q)])) s.push({ i, d, v: texto((x.dias || {})[d]), q: q[d] || 0 });
+    }
+    return s;
+  }
+  function lerFicha(v) {
+    let f = null;
+    try { f = JSON.parse(v); } catch (e) { return null; }
+    if (!f || !f.nome || !DIA.test(f.desde) || !['calendario', 'pizza', 'peso'].includes(f.tipo) || !Array.isArray(f.rotulos) || f.rotulos.length !== 2) return null;
+    return { nome: texto(f.nome), rotulos: f.rotulos.map(texto), tipo: f.tipo, cor: /^#[0-9a-f]{6}$/i.test(f.cor) ? f.cor : CORES[0], desde: f.desde, oculto: !!f.oculto };
+  }
+  /** Traz para cá o que está mais novo do outro lado. Devolve true se mudou algo. */
+  function juntar(hs, remotas) {
+    let mudou = false;
+    const de = new Map(hs.lista.map((x) => [chaveDe(x.nome), x]));
+    for (const r of remotas) {
+      if (r.d) continue;
+      const f = lerFicha(r.v), q = Number(r.q) || 0;
+      if (!f || chaveDe(f.nome) !== r.i) continue;
+      const x = de.get(r.i);
+      if (!x) { const n = criar(f.nome, Object.assign(f, { mudou: q })); hs.lista.push(n); de.set(r.i, n); mudou = true; continue; }
+      if (q < (x.mudou || 0)) continue;
+      if (q === (x.mudou || 0) && x.desde < f.desde) f.desde = x.desde; // ninguém mexeu: vale quem começou antes
+      if (ficha(x) !== ficha(f)) mudou = true;
+      Object.assign(x, f, { mudou: q });
+    }
+    for (const r of remotas) {
+      const x = r.d && DIA.test(r.d) && de.get(r.i), q = Number(r.q) || 0;
+      if (!x) continue;
+      if (!x.dias) x.dias = {};
+      if (!x.quando) x.quando = {};
+      const aqui = texto(x.dias[r.d]), la = texto(r.v), qa = x.quando[r.d] || 0;
+      if (q < qa || (q === qa && !la)) continue;
+      if (q) x.quando[r.d] = q;
+      if (aqui === la) continue;
+      if (!la) delete x.dias[r.d];
+      else if (x.tipo === 'peso') { if (!(Number(la) >= 20 && Number(la) <= 400)) continue; x.dias[r.d] = Number(la); }
+      else if (la === 'sim' || la === 'nao') x.dias[r.d] = la;
+      else continue;
+      mudou = true;
+    }
+    return mudou;
+  }
+  /** O que está aqui e ainda não está lá (ou lá está mais velho). Chamar depois de juntar. */
+  function faltaMandar(hs, remotas) {
+    const la = new Map(remotas.map((r) => [r.i + '|' + r.d, r]));
+    return linhas(hs).filter((r) => {
+      const o = la.get(r.i + '|' + r.d);
+      if (!o) return !!(r.v || r.q);
+      return r.q > (Number(o.q) || 0) || (r.q === (Number(o.q) || 0) && r.v !== o.v);
+    });
+  }
+
+  const H = { juntar, faltaMandar, criar, padrao, corLivre, atualizar, constancia, media, tarefasDoDia, deDez, pesos, visiveis, valor, marcar, diasSim, diasValendo, tarefasDe, rotinaDe, periodo, andar };
   if (typeof module !== 'undefined') module.exports = H; else raiz.Habitos = H;
 })(this);
