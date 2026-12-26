@@ -1,6 +1,6 @@
 // Agenda do Davi (celular): guarda a agenda para abrir sem internet e troca sozinho quando sai versão nova.
 'use strict';
-const VERSAO = '1.7.0-20261226';
+const VERSAO = '1.7.0-ba66b3ae';
 const CACHE = 'agenda-' + VERSAO;
 const ARQUIVOS = ["./","./api-web.js","./app.js","./celular.css","./celular.js","./dinheiro.js","./estilo.css","./habitos.js","./icone-192.png","./icone-512.png","./icone-mascara-512.png","./index.html","./logica.js","./manifest.webmanifest"];
 
