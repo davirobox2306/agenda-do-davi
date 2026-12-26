@@ -13,7 +13,6 @@ button { font: inherit; color: inherit; }
 .nav { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; border: 0; background: transparent; color: var(--suave); font-weight: 700; font-size: 15px; padding: 10px 14px; border-radius: 12px; cursor: pointer; }
 .nav:hover { background: #1E1F22; }
 .nav.ativo { background: var(--cartao); color: var(--texto); box-shadow: inset 4px 0 0 var(--verde); }
-.nav[data-visao="dinheiro"] { color: var(--apagado); }
 .badge { color: var(--verde); font-size: 12px; }
 .badge.amarelo { color: var(--amarelo); }
 .badge.apagado { color: var(--apagado); font-weight: 400; font-size: 11px; }
@@ -130,7 +129,38 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; }
 .letra.hoje { color: var(--verde); }
 
 /* dinheiro */
-.dinheiro { max-width: 720px; }
+.dinheiro { max-width: 1000px; }
+.botoes-din { display: flex; align-items: center; gap: 6px; }
+.botoes-din .mes { min-width: 64px; text-align: center; }
+.cards4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 14px; }
+.cards4 div { background: var(--cartao); border-radius: 14px; padding: 14px; color: var(--suave); font-size: 13px; }
+.cards4 strong { display: block; color: var(--texto); font-size: 19px; margin-top: 4px; }
+.cards4 .verde { background: #1F3318; color: #A6F07F; } .cards4 .verde strong { color: #C8F7B0; }
+.cards4 .vermelho { background: #3A1B19; color: #FF9C94; } .cards4 .vermelho strong { color: #FFC1BB; }
+.grafico { width: 100%; max-height: 190px; background: var(--painel); border-radius: 14px; padding: 8px 0 0; }
+.legenda { color: var(--suave); font-size: 12px; margin: 6px 4px 14px; }
+.legenda .q { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 4px 0 12px; vertical-align: -1px; }
+.q.verde { background: var(--verde); } .q.vermelho { background: var(--vermelho); } .q.tracejado { border: 1.5px dashed var(--vermelho); }
+.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.plano, .bloco, .ajuda-din { background: var(--painel); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+.plano h2, .bloco h2, .ajuda-din h2 { font-size: 15px; margin: 0 0 10px; }
+.ajuda-din p { line-height: 1.5; }
+.linha-plano { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--borda); font-size: 14px; }
+.linha-plano small, .lanc small { color: var(--apagado); font-weight: 400; }
+.linha-plano.total { border-bottom: 0; font-size: 15px; }
+.linha-plano.total.verde b { color: var(--verde); } .linha-plano.total.vermelho b { color: var(--vermelho); }
+.pct { width: 52px; background: var(--cartao); border: 1px solid var(--borda); border-radius: 7px; color: var(--texto); padding: 3px 5px; margin: 0 2px 0 6px; font: inherit; color-scheme: dark; }
+.destaque { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.4; }
+.destaque.verde { background: #1F3318; color: #C8F7B0; } .destaque.vermelho { background: #3A1B19; color: #FFC1BB; }
+.barra-cat { display: grid; grid-template-columns: 130px 1fr 96px; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; }
+.barra-cat div { background: var(--cartao); border-radius: 5px; height: 10px; overflow: hidden; }
+.barra-cat i { display: block; height: 100%; background: var(--vermelho); border-radius: 5px; }
+.barra-cat b { text-align: right; }
+.lanc { display: grid; grid-template-columns: 46px 1fr 150px 110px; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--borda); font-size: 13px; }
+.lanc .d { color: var(--suave); } .lanc .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lanc b { text-align: right; }
+.lanc select { background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); border-radius: 7px; padding: 3px 4px; font: inherit; font-size: 12px; color-scheme: dark; }
+.cor-verde { color: var(--verde); }
+.rodape-din { text-align: right; }
 .cards3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
 .cards3 div { background: var(--cartao); border-radius: 14px; padding: 14px; color: var(--suave); }
 .cards3 strong { display: block; color: var(--texto); font-size: 18px; margin-top: 4px; }
@@ -165,3 +195,51 @@ dialog .check { flex-direction: row; align-items: center; color: var(--texto); f
 #aviso[hidden], .menu[hidden] { display: none; }
 .acoes { position: absolute; top: 7px; right: 8px; background: var(--cartao-hover); border-radius: 10px; padding: 2px; }
 .cartao.feita .acoes { background: var(--painel); }
+
+/* dia a dia (só conta) */
+.habito { box-shadow: inset 4px 0 0 var(--cor); display: flex; align-items: center; gap: 12px; background: var(--cartao); border-radius: 14px; padding: 9px 14px; margin-bottom: 7px; }
+.habito .nome { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.habito .quadros { margin-bottom: 0; }
+.escolha { display: flex; gap: 4px; flex: none; }
+.escolha button { border: 1.5px solid var(--borda); background: transparent; color: var(--suave); border-radius: 9px; padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.escolha button:hover { background: var(--cartao-hover); color: var(--texto); }
+.escolha button.sim { background: var(--cor); border-color: var(--cor); color: #0E0F10; }
+.escolha button.nao { background: #5B6068; border-color: #5B6068; color: #fff; }
+.mini { border: 0; background: transparent; color: var(--suave); font-size: 12px; border-radius: 8px; padding: 4px 8px; cursor: pointer; flex: none; opacity: 0; }
+.habito:hover .mini, .mini:focus-visible { opacity: 1; }
+.mini:hover { background: var(--borda); color: var(--texto); }
+.diario-dia { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; } .diario-dia strong { min-width: 90px; text-align: center; font-size: 16px; }
+.botao:disabled { opacity: .35; cursor: default; }
+
+/* relatório da semana */
+.relatorio { max-width: 1000px; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.numeros div { background: var(--cartao); border-radius: 14px; padding: 12px 14px; color: var(--suave); font-size: 13px; overflow-wrap: anywhere; }
+.numeros strong { display: block; color: var(--texto); font-size: 26px; margin-top: 2px; } .numeros small { font-size: 13px; color: var(--suave); font-weight: 400; }
+.eixo { margin: 0; font-size: 12px; } .eixo b { color: var(--texto); font-size: 14px; }
+.separa { border-top: 1px solid var(--borda); margin-top: 14px; padding-top: 12px; } .traco { display: inline-block; width: 18px; border-top: 2px dashed var(--texto); margin: 0 6px 0 2px; vertical-align: 4px; }
+.calendario { display: grid; grid-template-columns: repeat(7, 26px); gap: 4px; margin-top: 14px; justify-content: center; text-align: center; }
+.calendario i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--apagado); }
+.calendario b { height: 26px; line-height: 23px; border-radius: 7px; border: 1.5px solid #4A4E55; font-size: 11px; color: var(--suave); }
+.calendario b.sim { background: var(--cor); border-color: var(--cor); color: #0E0F10; } .calendario b.nao { background: #5B6068; border-color: #5B6068; color: #fff; }
+.calendario b.fora { border-color: transparent; color: #5B6068; } .calendario b.hoje { outline: 2px solid var(--suave); outline-offset: 1px; }
+.lista-rel { margin: 0; padding: 0; list-style: none; } .lista-rel li { padding: 5px 0; border-bottom: 1px solid var(--borda); overflow-wrap: anywhere; }
+.lista-rel li:last-child { border-bottom: 0; }
+.graficos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; } .graficos .bloco { margin: 0; }
+.barras { width: 100%; display: block; }
+.barras text { fill: var(--suave); font-size: 11px; } .barras .v { fill: var(--texto); font-weight: 700; paint-order: stroke; stroke: var(--painel); stroke-width: 5px; stroke-linejoin: round; }
+.barras .b { fill: var(--cor, var(--verde)); } .barras g:hover .b { filter: brightness(1.2); } .barras .media { stroke: var(--texto); stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; } .barras .alvo { fill: transparent; } .barras .base { stroke: var(--borda); }
+.com-cor::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--cor); margin-right: 7px; }
+.peso { color: var(--suave); font-size: 13px; } .peso input { width: 110px; background: var(--painel); border: 1.5px solid var(--borda); border-radius: 9px; color: var(--texto); padding: 5px 10px; font: inherit; text-align: right; }
+.peso input:focus { outline: none; border-color: var(--cor); }
+.graficos .largo { grid-column: 1 / -1; }
+.constancia { text-align: center; color: var(--suave); margin: 14px 0 0; font-size: 13px; } .constancia b { color: var(--texto); font-size: 16px; }
+.pizza { display: flex; align-items: center; gap: 26px; height: calc(100% - 34px); } .pizza svg { width: 190px; flex: none; } .pizza path, .pizza circle { stroke: var(--painel); stroke-width: 2; }
+.pizza ul { list-style: none; margin: 0; padding: 0; flex: 1; } .pizza li { display: flex; align-items: center; gap: 10px; padding: 6px 0; } .pizza li i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.pizza li span { flex: 1; } .pizza li small { display: block; color: var(--suave); } .pizza li b { font-size: 18px; }
+.linha-peso { width: 100%; display: block; } .linha-peso line { stroke: var(--borda); } .linha-peso text { fill: var(--suave); font-size: 11px; } .linha-peso .v { fill: var(--texto); font-weight: 700; font-size: 13px; }
+.ponto-peso { stroke: var(--painel); stroke-width: 2; } .linha-peso g:hover .ponto-peso { r: 7px; }
+.registrar { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; color: var(--suave); }
+.tarefas-rel { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+.placar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .placar div { background: var(--cartao); border-radius: 14px; padding: 14px; color: var(--suave); font-size: 13px; }
+.placar strong { display: block; color: var(--texto); font-size: 28px; margin: 2px 0; } .placar small { color: var(--suave); font-size: 13px; font-weight: 400; }

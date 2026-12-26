@@ -2,7 +2,7 @@
 // Guarda tudo no próprio celular e fala direto com o script da planilha.
 'use strict';
 (function () {
-  const VERSAO = '1.0.0';
+  const VERSAO = '1.6.0';
   const CHAVE_DADOS = 'agenda-dados';
   const CHAVE_VERSOES = 'agenda-versoes';
   const pronto = () => new Promise((r) => (document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', r, { once: true }) : r()));
@@ -44,7 +44,19 @@
       try { localStorage.setItem(CHAVE_VERSOES, JSON.stringify(lista.slice(0, Math.min(max || 5, 5)))); } catch (e) { /* sem espaço: tudo bem */ }
       return true;
     },
-    abrirPasta: async () => false,
+    // no celular não tem pasta: baixa uma cópia dos dados
+    abrirPasta: async () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([localStorage.getItem(CHAVE_DADOS) || '{}'], { type: 'application/json' }));
+      a.download = 'agenda-copia.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      return true;
+    },
+    // coisas que só existem no PC
+    cobrar: async () => false,
+    fecharPainel: async () => false,
+    ocioso: async () => 0,
+    celular: async () => ({ ligado: false, enderecos: [] }),
     planilha: async ({ link, chave, tarefas }) => {
       if (!linkValido(link)) return { ok: false, erro: 'o link precisa ser o do script do Google (começa com https://script.google.com/)' };
       try {

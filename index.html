@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1B1C1F">
 <meta name="color-scheme" content="dark">
@@ -24,7 +24,8 @@
     <button class="nav" data-visao="semana" title="Ctrl+2">Semana <span class="badge" id="b-semana"></span></button>
     <button class="nav" data-visao="tarefas" title="Ctrl+3">Tarefas <span class="badge amarelo" id="b-tarefas"></span></button>
     <button class="nav" data-visao="rotina" title="Ctrl+4">Rotina <span class="badge" id="b-rotina"></span></button>
-    <button class="nav" data-visao="dinheiro" title="Ctrl+5">Dinheiro <span class="badge apagado">em breve</span></button>
+    <button class="nav" data-visao="dinheiro" title="Ctrl+5">Dinheiro</button>
+    <button class="nav" data-visao="relatorio" title="Ctrl+6">Relatório</button>
     <div class="espaco"></div>
     <div id="sync"><span class="ponto" id="sync-ponto"></span><span id="sync-texto">Planilha não ligada</span></div>
     <button class="botao" id="bt-sync">Sincronizar agora</button>
@@ -45,6 +46,7 @@
     <section id="v-tarefas" class="visao"></section>
     <section id="v-rotina" class="visao"></section>
     <section id="v-dinheiro" class="visao"></section>
+    <section id="v-relatorio" class="visao"></section>
     <div id="aviso" hidden><span id="aviso-texto"></span><button id="aviso-desfazer">Desfazer</button></div>
   </main>
 </div>
@@ -52,11 +54,17 @@
 <div id="menu-contexto" class="menu" hidden></div>
 <div id="menu-config" class="menu" hidden>
   <button data-cfg="planilha">Ligar à planilha do Google…</button>
-  <button data-cfg="windows" hidden>Abrir quando o Windows ligar</button>
+  <button data-cfg="windows">Abrir quando o Windows ligar</button>
+  <button data-cfg="chato">Modo chato (cobrar o que falta)</button>
+  <button data-cfg="cobranca">Cobrança e celular…</button>
+  <button data-cfg="testar">Testar aviso</button>
   <button data-cfg="avisos">Ligar avisos no celular</button>
   <button data-cfg="atualizar">Procurar atualização</button>
   <button data-cfg="instalar" hidden>Instalar na tela inicial</button>
-  <button data-cfg="ajuda">Atalhos e ajuda</button>
+  <button data-cfg="pasta">Baixar uma cópia dos dados</button>
+  <button data-cfg="ajuda">Ajuda</button>
+  <hr>
+  <button data-cfg="sair">Sair</button>
 </div>
 
 <dialog id="dlg-tarefa">
@@ -100,6 +108,27 @@
   </form>
 </dialog>
 
+<dialog id="dlg-cobranca">
+  <form method="dialog" id="form-cobranca">
+    <h2>Cobrança e celular</h2>
+    <label class="check"><input type="checkbox" name="cobranca"> Modo chato: painel do lado da tela cobrando o que falta</label>
+    <div class="linha2">
+      <label>Cobrar de novo a cada (min)<input name="cobrancaMinutos" type="number" min="1" max="240"></label>
+      <label>Parado por (min) conta como "saiu"<input name="ociosoMinutos" type="number" min="1" max="120"></label>
+    </div>
+    <label>Perguntar quando a janela da frente tiver (separe por vírgula)<input name="distracoes" placeholder="youtube, shorts, tiktok, instagram"></label>
+    <label class="check"><input type="checkbox" name="agua"> Lembrar de beber água junto com cada cobrança</label>
+    <label>Lembrar 1 vez de marcar o dia a dia às (vazio = não lembrar)<input name="lembreteRotina" type="time"></label>
+    <label>"Sim, vou continuar" deixa em paz por (min)<input name="soneca" type="number" min="1" max="120"></label>
+    <label class="check"><input type="checkbox" name="celular"> Abrir a agenda no celular pelo Wi-Fi de casa</label>
+    <p class="suave" id="celular-link"></p>
+    <div class="botoes">
+      <button value="cancelar" class="botao leve" formnovalidate>Cancelar</button>
+      <button value="ok" class="botao verde">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlg-ajuda">
   <form method="dialog">
     <h2>Ajuda</h2>
@@ -111,15 +140,19 @@
       <li>entrevista 05/01 14:30 #emprego</li>
     </ul>
     <p>Toque no círculo para marcar feito. Toque no cartão para editar, passar para amanhã ou excluir.</p>
-    <p>Tudo fica salvo no celular e vai para a planilha quando tem internet, junto com a agenda do PC.</p>
+    <p>O dia a dia (creatina, louça, jejum, água) e o peso só contam, não cobram. Os gráficos ficam no Relatório.</p>
+    <p>Tudo fica salvo neste celular. Com a planilha ligada, as tarefas vão para o PC; o dia a dia, o peso e o dinheiro ainda não.</p>
     <p>A agenda se atualiza sozinha quando sai versão nova.</p>
     <p class="suave" id="ajuda-versao"></p>
     <div class="botoes"><button class="botao verde">Ok</button></div>
   </form>
 </dialog>
 
+<input type="file" id="arquivo-csv" accept=".csv,text/csv" multiple hidden>
 <script src="api-web.js"></script>
 <script src="logica.js"></script>
+<script src="dinheiro.js"></script>
+<script src="habitos.js"></script>
 <script src="app.js"></script>
 <script src="celular.js"></script>
 </body>

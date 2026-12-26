@@ -22,6 +22,13 @@
     setTimeout(() => menuDoCartao(c.dataset.id, c.dataset.dia, x, y), 0);
   });
 
+  // trocar de tela começa do alto; a Semana abre no dia de hoje
+  document.querySelectorAll('#lateral .nav').forEach((b) => b.addEventListener('click', () => {
+    window.scrollTo(0, 0);
+    const d = b.dataset.visao === 'semana' && $('#v-semana .dia.hoje');
+    if (d) window.scrollTo(0, d.getBoundingClientRect().top - topo.offsetHeight - 8);
+  }));
+
   // aviso do dia: no celular só uma vez por dia, não toda vez que abre
   const resumoOriginal = resumoDoDia;
   resumoDoDia = async function () {

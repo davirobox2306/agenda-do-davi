@@ -81,7 +81,7 @@
     }
     return n;
   }
-  function atrasada(t, h) { return !rotina(t) && !t.feita && !!t.data && t.data < h; }
+  function atrasada(t, h) { return !rotina(t) && !t.feita && !!t.data && t.data < h && t.tipo !== 'Data festiva'; }
   function diaConclusao(t) { return t.concluida ? iso(new Date(t.concluida)) : t.data; }
 
   // ------------------------------------------------------------ ordem
@@ -288,6 +288,6 @@
 
   const L = { iso, deIso, hoje, somar, diaSemana, segunda, ddmm, descreverDia, tituloDia, agoraHHMM, NOMES_CURTOS,
     diasDaRegra, normalizarRegra, rotina, ocorreEm, feitaEm, marcarEm, sequencia, atrasada, F, nova, interpretar,
-    paraPlanilha, daPlanilha, mesclar, tarefasDoCsvJava, porHora };
+    paraPlanilha, daPlanilha, mesclar, tarefasDoCsvJava, porHora, lerCsv };
   if (typeof module !== 'undefined') module.exports = L; else raiz.Logica = L;
 })(this);
