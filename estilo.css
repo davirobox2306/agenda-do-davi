@@ -243,3 +243,13 @@ dialog .check { flex-direction: row; align-items: center; color: var(--texto); f
 .tarefas-rel { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
 .placar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .placar div { background: var(--cartao); border-radius: 14px; padding: 14px; color: var(--suave); font-size: 13px; }
 .placar strong { display: block; color: var(--texto); font-size: 28px; margin: 2px 0; } .placar small { color: var(--suave); font-size: 13px; font-weight: 400; }
+
+/* fixos da Semana: creatina, louça, jejum */
+.fixos { flex: none; margin-bottom: 8px; }
+.fixo { display: flex; align-items: center; gap: 3px; padding: 4px 4px 4px 9px; margin-bottom: 4px; background: var(--cartao); border-radius: 9px; box-shadow: inset 3px 0 0 var(--cor); }
+.fixo span { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.fixo button { flex: none; width: 21px; height: 21px; padding: 0; border: 1.5px solid var(--borda); border-radius: 6px; background: transparent; color: var(--suave); font-size: 11px; font-weight: 700; cursor: pointer; }
+.fixo button:hover:not(:disabled) { background: var(--cartao-hover); color: var(--texto); }
+.fixo button.sim, .fixo button.sim:hover { background: var(--cor); border-color: var(--cor); color: #0E0F10; }
+.fixo button.nao, .fixo button.nao:hover { background: #5B6068; border-color: #5B6068; color: #fff; }
+.fixo button:disabled { opacity: .3; cursor: default; }

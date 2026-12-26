@@ -18,7 +18,7 @@
       desde: L.hoje(), oculto: false, dias: {} }, CONHECIDOS[nome], campos || {});
   }
   function padrao() {
-    return { v: 2, lembrouEm: '', relatorioVisto: '', lista: [criar('Tomar creatina'), criar('Lavar a louça'), criar('Jejum'),
+    return { v: 3, lembrouEm: '', relatorioVisto: '', lista: [criar('Tomar creatina'), criar('Lavar a louça'), criar('Jejum'),
       criar('Água', { rotulos: ['Bebi muita', 'Bebi pouca'] }), criar('Peso')] };
   }
   /** Cor menos usada, para um item novo não repetir a de outro. */
@@ -35,7 +35,59 @@
       x.tipo = x.tipo || k.tipo || 'calendario'; x.cor = x.cor || k.cor || corLivre(hs); mudou = true;
     }
     if (!hs.v) { hs.v = 2; mudou = true; if (!hs.lista.some((x) => x.tipo === 'peso')) hs.lista.push(criar('Peso')); }
+    // creatina, louça e jejum são fixos: aparecem em todos os dias da Semana
+    if (hs.v < 3) {
+      hs.v = 3; mudou = true;
+      for (const nome of ['Tomar creatina', 'Lavar a louça', 'Jejum']) {
+        const x = hs.lista.find((y) => chave(y.nome) === chave(nome));
+        if (!x) hs.lista.push(criar(nome)); else x.oculto = false;
+      }
+    }
     return mudou;
+  }
+
+  // ------------------------------------------------------------ dia a dia pela planilha: vai tudo numa linha só, nas Notas
+  const LINHA = 'diaadia';
+  const chave = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
+  /** Anota o que mudou neste aparelho e ainda não foi. dia = '*' quando mudou o item (criou, tirou). */
+  function anotar(hs, x, dia) { if (!hs.mud) hs.mud = {}; hs.mud[chave(x.nome) + '|' + dia] = (hs.ger = (hs.ger || 0) + 1); }
+  const corte = () => L.somar(L.hoje(), -800); // a célula da planilha tem limite de tamanho
+  function paraTexto(hs) {
+    const c = corte();
+    return JSON.stringify({ v: 1, l: hs.lista.slice().sort((a, b) => (chave(a.nome) < chave(b.nome) ? -1 : 1)).map((x) => [x.nome, x.tipo, x.cor, x.desde, x.oculto ? 1 : 0, x.rotulos,
+      Object.keys(x.dias || {}).filter((d) => d >= c).sort().map((d) => d.slice(2).replace(/-/g, '') + (x.dias[d] === 'sim' ? 's' : x.dias[d] === 'nao' ? 'n' : x.dias[d])).join(' ')]) });
+  }
+  function deTexto(texto) {
+    try {
+      const j = JSON.parse(texto);
+      if (!Array.isArray(j.l)) return null;
+      return j.l.filter((a) => Array.isArray(a) && chave(a[0])).map((a) => {
+        const dias = {};
+        for (const p of String(a[6] || '').split(' ')) {
+          const m = p.match(/^(\d\d)(\d\d)(\d\d)(s|n|\d+(\.\d+)?)$/); if (!m) continue;
+          dias['20' + m[1] + '-' + m[2] + '-' + m[3]] = m[4] === 's' ? 'sim' : m[4] === 'n' ? 'nao' : Number(m[4]);
+        }
+        return { nome: String(a[0]), tipo: ['calendario', 'pizza', 'peso'].includes(a[1]) ? a[1] : 'calendario', cor: /^#[0-9a-f]{6}$/i.test(a[2]) ? a[2] : CORES[0],
+          desde: /^\d{4}-\d{2}-\d{2}$/.test(a[3]) ? a[3] : L.hoje(), oculto: !!a[4],
+          rotulos: Array.isArray(a[5]) && a[5].length === 2 ? a[5].map(String) : ['Sim', 'Não'], dias };
+      });
+    } catch (e) { return null; }
+  }
+  /** Junta o que veio da planilha: o que mudou aqui e ainda não foi vence; o resto vem de lá. */
+  function juntar(hs, texto) {
+    const deLa = deTexto(texto);
+    if (!deLa) return hs;
+    const primeira = !hs.ligado, mud = hs.mud || {}, c = corte();
+    for (const r of deLa) {
+      const k = chave(r.nome), x = hs.lista.find((y) => chave(y.nome) === k);
+      if (!x) { hs.lista.push(criar(r.nome, r)); continue; }
+      const dias = {}, daqui = x.dias || {};
+      for (const d of Object.keys(r.dias)) if (!mud[k + '|' + d]) dias[d] = r.dias[d];
+      for (const d of Object.keys(daqui)) if (primeira || d < c || mud[k + '|' + d]) dias[d] = daqui[d];
+      x.dias = dias;
+      if (!mud[k + '|*']) Object.assign(x, { tipo: r.tipo, cor: r.cor, rotulos: r.rotulos, oculto: r.oculto, desde: primeira && x.desde < r.desde ? x.desde : r.desde });
+    }
+    return hs;
   }
   const visiveis = (hs) => ((hs && hs.lista) || []).filter((x) => !x.oculto);
   const valor = (x, dia) => (x.dias && x.dias[dia]) || '';
@@ -118,6 +170,6 @@
     const d = L.deIso(ini.slice(0, 8) + '01'); d.setMonth(d.getMonth() + n); return L.iso(d);
   }
 
-  const H = { criar, padrao, corLivre, atualizar, constancia, media, tarefasDoDia, deDez, pesos, visiveis, valor, marcar, diasSim, diasValendo, tarefasDe, rotinaDe, periodo, andar };
+  const H = { LINHA, anotar, paraTexto, juntar, criar, padrao, corLivre, atualizar, constancia, media, tarefasDoDia, deDez, pesos, visiveis, valor, marcar, diasSim, diasValendo, tarefasDe, rotinaDe, periodo, andar };
   if (typeof module !== 'undefined') module.exports = H; else raiz.Habitos = H;
 })(this);

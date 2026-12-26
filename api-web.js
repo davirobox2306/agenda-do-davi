@@ -2,7 +2,7 @@
 // Guarda tudo no próprio celular e fala direto com o script da planilha.
 'use strict';
 (function () {
-  const VERSAO = '1.6.0';
+  const VERSAO = '1.7.0';
   const CHAVE_DADOS = 'agenda-dados';
   const CHAVE_VERSOES = 'agenda-versoes';
   const pronto = () => new Promise((r) => (document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', r, { once: true }) : r()));

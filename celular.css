@@ -112,3 +112,8 @@ dialog input, dialog textarea { font-size: 16px; padding: 11px 12px; }
 .lanc { grid-template-columns: 46px 1fr 96px; }
 .lanc select { grid-column: 2 / -1; grid-row: 2; }
 dialog { overflow-y: auto; }
+
+/* 1.7.0: fixos da Semana, com botão grande para o dedo */
+.fixo { padding: 6px 6px 6px 13px; gap: 6px; border-radius: 11px; }
+.fixo span { font-size: 14.5px; }
+.fixo button { width: 40px; height: 34px; font-size: 15px; border-radius: 9px; }

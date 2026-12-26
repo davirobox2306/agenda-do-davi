@@ -68,7 +68,7 @@ async function salvar() {
   if (planilhaLigada() && temPendencias()) { clearTimeout(atrasoSync); atrasoSync = setTimeout(sincronizar, 3000); }
 }
 const achar = (id) => dados.tarefas.find((t) => t.id === id);
-const temPendencias = () => Object.keys(dados.alteradas).length + Object.keys(dados.excluidas).length > 0;
+const temPendencias = () => Object.keys(dados.alteradas).length + Object.keys(dados.excluidas).length + Object.keys((dados.habitos && dados.habitos.mud) || {}).length > 0;
 const planilhaLigada = () => !!(dados.config.planilhaLink && dados.config.planilhaChave);
 
 function alternar(id, dia) {
@@ -215,6 +215,14 @@ function renderHoje(h) {
     + '</div>';
 }
 
+/** Creatina, louça, jejum (os de sim ou não): sempre em todos os dias da Semana. Só dá para marcar de quando começou até hoje. */
+function fixosDoDia(d, h) {
+  return '<div class="fixos">' + H.visiveis(dados.habitos).filter((x) => x.tipo === 'calendario').map((x) => {
+    const v = H.valor(x, d), trava = d > h || d < x.desde;
+    return '<div class="fixo" style="--cor:' + esc(x.cor) + '"><span>' + esc(x.nome) + '</span>' + ['sim', 'nao'].map((k, i) => '<button class="' + (v === k ? k : '') + '" aria-pressed="' + (v === k) + '"'
+      + (trava ? ' disabled' : '') + ' data-acao="hab-marcar" data-id="' + esc(x.id) + '" data-dia="' + d + '" data-valor="' + (v === k ? '' : k) + '" title="' + esc(x.rotulos[i]) + '" aria-label="' + esc(x.nome + ': ' + x.rotulos[i]) + '">' + (i ? '✕' : '✓') + '</button>').join('') + '</div>';
+  }).join('') + '</div>';
+}
 function renderSemana(h) {
   const fim = L.somar(semanaVista, 6);
   const esta = semanaVista === L.segunda(h);
@@ -226,6 +234,7 @@ function renderSemana(h) {
     dias += '<div class="dia' + (d === h ? ' hoje' : '') + (d < h ? ' passado' : '') + '" data-soltar="' + d + '">'
       + '<div class="dia-cab"><span>' + L.NOMES_CURTOS[i].charAt(0).toUpperCase() + L.NOMES_CURTOS[i].slice(1) + ' <span class="data">' + L.ddmm(d) + (faltam ? ' · ' + faltam : '') + '</span></span>'
       + '<button data-acao="nova-no-dia" data-dia="' + d + '" title="Nova tarefa neste dia" aria-label="Nova tarefa neste dia">+</button></div>'
+      + fixosDoDia(d, h)
       + '<div class="rola">' + lista.map((t) => cartao(t, d, 'compacto')).join('') + '</div></div>';
   }
   $('#v-semana').innerHTML = '<div class="semana-topo"><h1>' + (esta ? 'Esta semana · ' : 'Semana de ') + L.ddmm(semanaVista) + ' a ' + L.ddmm(fim) + '</h1>'
@@ -274,7 +283,14 @@ const acharHabito = (id) => H.visiveis(dados.habitos).find((x) => x.id === id);
 const nomeValor = (x, v) => (v === 'sim' ? x.rotulos[0] : v === 'nao' ? x.rotulos[1] : 'não marcado');
 
 function marcarHabito(id, dia, v) {
-  if (H.marcar(acharHabito(id), dia, v)) { api.salvar(dados); render(); }
+  const x = acharHabito(id);
+  if (H.marcar(x, dia, v)) salvarHabito(x, dia);
+}
+/** Salva o dia a dia e manda para o outro aparelho (se a planilha estiver ligada). */
+function salvarHabito(x, dia) {
+  H.anotar(dados.habitos, x, dia);
+  api.salvar(dados); render();
+  if (planilhaLigada()) { clearTimeout(atrasoSync); atrasoSync = setTimeout(sincronizar, 3000); }
 }
 function criarHabito(nome) {
   nome = nome.charAt(0).toUpperCase() + nome.slice(1);
@@ -283,7 +299,7 @@ function criarHabito(nome) {
   if (igual && !igual.oculto) { avisar('Já existe: ' + igual.nome); return; }
   if (igual) { igual.oculto = false; igual.desde = L.hoje(); } else dados.habitos.lista.push(H.criar(nome, { cor: H.corLivre(dados.habitos) }));
   diaDiario = '';
-  api.salvar(dados); render();
+  salvarHabito(dados.habitos.lista.find((x) => simples(x.nome) === simples(nome)), '*');
   avisar('No dia a dia: ' + nome + ' (só conta, não cobra)');
 }
 function linhaHabito(x, dia, tirar) {
@@ -657,11 +673,18 @@ async function sincronizar() {
   const copia = JSON.parse(JSON.stringify(dados.tarefas));
   const pedido = { link: dados.config.planilhaLink, chave: dados.config.planilhaChave };
   let r = await api.planilha(pedido);
-  let resultado = null;
+  let resultado = null, textoHab = '';
+  const mudHab = Object.assign({}, dados.habitos.mud);
+  // o dia a dia viaja numa linha própria, que nunca aparece como tarefa
+  const separar = (lista) => { const l = lista.find((t) => t.id === H.LINHA); textoHab = l ? String(l.notas || '') : ''; return lista.filter((t) => t.id !== H.LINHA); };
   if (r.ok) {
+    r.tarefas = separar(r.tarefas);
+    const habNovo = H.paraTexto(H.juntar(JSON.parse(JSON.stringify(dados.habitos)), textoHab));
     resultado = L.mesclar(r.tarefas.map(L.daPlanilha).filter(Boolean), copia, new Set(Object.keys(alt)), new Set(Object.keys(exc)));
-    if (Object.keys(alt).length || Object.keys(exc).length) {
-      r = await api.planilha(Object.assign({}, pedido, { tarefas: resultado.map(L.paraPlanilha) }));
+    if (Object.keys(alt).length || Object.keys(exc).length || habNovo !== textoHab) {
+      const linhaHab = { id: H.LINHA, titulo: 'Dia a dia (não apagar)', area: 'Agenda', data: '', hora: '', situacao: 'Feito', concluida: '', notas: habNovo, repete: '', feitosEm: '' };
+      r = await api.planilha(Object.assign({}, pedido, { tarefas: resultado.map(L.paraPlanilha).concat(linhaHab) }));
+      if (r.ok) r.tarefas = separar(r.tarefas);
       resultado = r.ok ? L.mesclar(r.tarefas.map(L.daPlanilha).filter(Boolean), resultado, new Set(), new Set()) : null;
     }
   }
@@ -670,6 +693,9 @@ async function sincronizar() {
     for (const [id, g] of Object.entries(alt)) if (dados.alteradas[id] === g) delete dados.alteradas[id];
     for (const [id, g] of Object.entries(exc)) if (dados.excluidas[id] === g) delete dados.excluidas[id];
     dados.tarefas = L.mesclar(resultado, dados.tarefas, new Set(Object.keys(dados.alteradas)), new Set(Object.keys(dados.excluidas)));
+    const hs = dados.habitos;
+    for (const [k, g] of Object.entries(mudHab)) if (hs.mud && hs.mud[k] === g) delete hs.mud[k];
+    if (textoHab) { H.juntar(hs, textoHab); hs.ligado = true; }
     await api.salvar(dados);
     render();
     const temRotina = dados.tarefas.some(L.rotina);
@@ -689,12 +715,13 @@ $('#form-planilha').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target, link = f.link.value.trim(), chave = f.chave.value.trim();
   if (!link && !chave) {
-    dados.config.planilhaLink = ''; dados.config.planilhaChave = '';
+    dados.config.planilhaLink = ''; dados.config.planilhaChave = ''; dados.habitos.ligado = false;
     await api.salvar(dados); statusPlanilha('Planilha não ligada', ''); $('#dlg-planilha').close(); return;
   }
   $('#planilha-erro').textContent = 'Testando…';
   const r = await api.planilha({ link, chave });
   if (!r.ok) { $('#planilha-erro').textContent = 'Não deu certo: ' + r.erro; return; }
+  if (dados.config.planilhaLink !== link) dados.habitos.ligado = false;
   dados.config.planilhaLink = link; dados.config.planilhaChave = chave;
   await api.salvar(dados);
   $('#dlg-planilha').close();
@@ -966,7 +993,7 @@ function ligarEventos() {
         case 'sem-prox': semanaVista = L.somar(semanaVista, 7); render(); break;
         case 'sem-esta': semanaVista = L.segunda(L.hoje()); render(); break;
         case 'hab-marcar': marcarHabito(b.dataset.id, b.dataset.dia, b.dataset.valor); break;
-        case 'hab-tirar': { const x = acharHabito(b.dataset.id); if (confirm('Tirar "' + x.nome + '" do dia a dia?')) { x.oculto = true; api.salvar(dados); render(); } break; }
+        case 'hab-tirar': { const x = acharHabito(b.dataset.id); if (confirm('Tirar "' + x.nome + '" do dia a dia?')) { x.oculto = true; salvarHabito(x, '*'); } break; }
         case 'diario-ant': diaDiario = L.somar(diaDiario || L.hoje(), -1); render(); break;
         case 'diario-prox': diaDiario = L.somar(diaDiario || L.hoje(), 1); render(); break;
         case 'rel-modo': modoRel = b.dataset.modo; iniRel = H.periodo(modoRel, L.hoje()).ini; render(); break;
@@ -1032,7 +1059,8 @@ function ligarEventos() {
     if (s) { din().regras[s.dataset.cat] = s.value; api.salvar(dados); renderDinheiro(); avisar('Agora "' + s.value + '" para esse tipo de lançamento.'); return; }
     const ps = e.target.closest('input[data-peso]');
     if (ps) {
-      if (H.marcar(acharHabito(ps.dataset.peso), ps.dataset.dia, ps.value)) { api.salvar(dados); render(); } else { foto = null; render(); avisar('Peso em kg, por exemplo: 72,5'); }
+      const x = acharHabito(ps.dataset.peso);
+      if (H.marcar(x, ps.dataset.dia, ps.value)) salvarHabito(x, ps.dataset.dia); else { foto = null; render(); avisar('Peso em kg, por exemplo: 72,5'); }
       return;
     }
     const i = e.target.closest('input[data-din]');
