@@ -164,6 +164,37 @@
     };
   }
 
-  const D = { importarCsv, categorizar, chaveDesc, validos, resumoMes, fixas, plano, somarMes, mesDe, CATEGORIAS };
+  // ------------------------------------------------------------ dinheiro pela planilha: um texto só, cortado em pedaços que cabem na célula
+  const LINHA = /^dinheiro-\d+$/, PEDACO = 40000;
+  function paraTexto(dd) {
+    if (!dd || !((dd.lancamentos || []).length || dd.cfgEm || dd.limpo)) return '';
+    const regras = {}; for (const k of Object.keys(dd.regras || {}).sort()) regras[k] = dd.regras[k];
+    return JSON.stringify({ v: 1, limpo: dd.limpo || 0, cfgEm: dd.cfgEm || 0, dizimo: dd.dizimo, investir: dd.investir, regras,
+      l: dd.lancamentos.slice().sort((a, b) => (a.id < b.id ? -1 : 1)).map((x) => [x.id, x.data, x.valor, x.descricao, x.origem, x.em || 0]) });
+  }
+  /** O # na frente impede a planilha de ler o pedaço como fórmula, número ou data. */
+  function paraLinhas(texto) {
+    const r = [];
+    for (let i = 0; i < texto.length; i += PEDACO) r.push({ id: 'dinheiro-' + (r.length + 1), titulo: 'Dinheiro (não apagar)', area: 'Agenda', data: '', hora: '', situacao: 'Feito', concluida: '', notas: '#' + texto.slice(i, i + PEDACO), repete: '', feitosEm: '' });
+    return r;
+  }
+  const deLinhas = (ls) => ls.slice().sort((a, b) => Number(a.id.slice(9)) - Number(b.id.slice(9))).map((l) => String(l.notas || '').slice(1)).join('');
+  /** Junta os lançamentos dos dois aparelhos sem repetir. "Apagar tudo" vale para o que foi importado antes dele. */
+  function juntar(dd, texto) {
+    let r; try { r = JSON.parse(texto); } catch (e) { return dd; }
+    if (!r || !Array.isArray(r.l)) return dd;
+    const deLaVence = (r.cfgEm || 0) > (dd.cfgEm || 0);
+    dd.regras = deLaVence ? Object.assign({}, dd.regras, r.regras) : Object.assign({}, r.regras, dd.regras);
+    if (deLaVence) { dd.dizimo = Number(r.dizimo) || 0; dd.investir = Number(r.investir) || 0; dd.cfgEm = r.cfgEm; }
+    dd.limpo = Math.max(dd.limpo || 0, r.limpo || 0);
+    const todos = new Map();
+    const por = (x) => { const y = todos.get(x.id); if (!y || (x.em || 0) > (y.em || 0)) todos.set(x.id, x); };
+    r.l.forEach((a) => { if (Array.isArray(a) && /^\d{4}-\d{2}-\d{2}$/.test(a[1]) && isFinite(a[2])) por({ id: String(a[0]), data: a[1], valor: Number(a[2]), descricao: String(a[3]), origem: a[4] === 'cartao' ? 'cartao' : 'conta', em: Number(a[5]) || 0 }); });
+    (dd.lancamentos || []).forEach(por);
+    dd.lancamentos = [...todos.values()].filter((x) => !dd.limpo || (x.em || 0) > dd.limpo).sort((a, b) => a.data.localeCompare(b.data) || (a.id < b.id ? -1 : 1));
+    return dd;
+  }
+
+  const D = { LINHA, paraTexto, paraLinhas, deLinhas, juntar, importarCsv, categorizar, chaveDesc, validos, resumoMes, fixas, plano, somarMes, mesDe, CATEGORIAS };
   if (typeof module !== 'undefined') module.exports = D; else raiz.Dinheiro = D;
 })(this);

@@ -38,7 +38,8 @@ const avisados = new Set();
   sincronizar();
   ligarCelular();
   setInterval(aCadaMeioMinuto, 30000);
-  setInterval(sincronizar, 5 * 60000);
+  // com a tela aberta, busca o que mudou no outro aparelho a cada 2 min; escondida, a cada 5
+  setInterval(() => { if (Date.now() - ultimaSync > (document.visibilityState === 'visible' ? 110000 : 290000)) sincronizar(); }, 30000);
   setInterval(vigiar, 15000);
   setTimeout(resumoDoDia, 2500);
   setTimeout(() => cobrar('inicio'), 20000);
@@ -185,6 +186,14 @@ function render() {
   $('#areas').innerHTML = areas.map((a) => '<option value="' + esc(a) + '">').join('');
 }
 
+const noCelular = !!window.agendaDisparar;
+/** Sem a ligação, cada aparelho fica com os seus dados: avisa em vez de parecer que sumiu tudo. */
+function faltaLigar() {
+  if (planilhaLigada()) return '';
+  return '<div class="falta-ligar"><div><b>' + (noCelular ? 'Este celular ainda não está ligado ao PC' : 'O PC e o celular ainda não estão ligados') + '</b><br>'
+    + (noCelular ? 'Por isso as tarefas e os gráficos do PC não aparecem. No PC: Configurações &gt; Ligar o celular. Aponte a câmera para o QR code.' : 'Ligue a planilha aqui uma vez. Depois o celular liga lendo um QR code.')
+    + '</div>' + (noCelular ? '' : '<button class="botao verde" data-acao="ligar">Ligar agora</button>') + '</div>';
+}
 function renderHoje(h) {
   const comuns = L.F.hoje(dados.tarefas, h);
   const rot = L.F.rotinaDoDia(dados.tarefas, h);
@@ -205,13 +214,14 @@ function renderHoje(h) {
   const pct = total ? Math.round(100 * feitasN / total) : 0;
   $('#v-hoje').innerHTML = '<div class="topo"><div><h1>' + esc(L.tituloDia(h)) + '</h1><p class="sub">' + esc(sub) + '</p></div>'
     + '<div class="xp" title="Feitas hoje"><div class="barra"><div class="cheio" style="width:calc(' + pct + '% - 2px)"></div></div><span class="num">' + (total ? feitasN + ' / ' + total : '') + '</span></div></div>'
-    + '<div class="rola">'
+    + '<div class="rola">' + faltaLigar()
     + secao('ATRASADAS', 'vermelho', atrasadas, h, 'normal')
     + secao('HOJE', '', doDia, h, 'normal')
     + secao('ROTINA DE HOJE', 'verde', rotFalta, h, 'normal')
-    + secao('FEITO HOJE', 'apagado', feitas.concat(rotFeita), h, 'normal')
     + (total ? '' : '<div class="vazio">Seu dia está livre. Escreva acima o que vai fazer, por exemplo: estudar CLP 20h</div>')
     + habitosDeHoje(h)
+    + secao('FALTA NESTA SEMANA', '', L.F.faltam(dados.tarefas, h).filter((t) => !t.data || t.data > h), null, 'comData')
+    + secao('FEITO HOJE', 'apagado', feitas.concat(rotFeita), h, 'normal')
     + '</div>';
 }
 
@@ -478,6 +488,12 @@ function din() {
   return dados.dinheiro;
 }
 
+/** Salva o dinheiro e manda para o outro aparelho. cfg = mudou categoria, dízimo ou investir. */
+function salvarDinheiro(cfg) {
+  if (cfg) din().cfgEm = Date.now();
+  if (planilhaLigada()) { clearTimeout(atrasoSync); atrasoSync = setTimeout(sincronizar, 3000); }
+  return api.salvar(dados);
+}
 function graficoMeses(ls, mes, p) {
   const meses = [5, 4, 3, 2, 1, 0].map((k) => D.somarMes(mes, -k));
   const rs = meses.map((m) => D.resumoMes(ls, m));
@@ -552,11 +568,11 @@ async function importarArquivos(arquivos) {
     const r = D.importarCsv(texto, L.lerCsv);
     if (!r.origem) { ruins.push(f.name); continue; }
     lidos += r.lista.length;
-    for (const l of r.lista) if (!ids.has(l.id)) { ids.add(l.id); dd.lancamentos.push(l); novos++; }
+    for (const l of r.lista) if (!ids.has(l.id)) { ids.add(l.id); l.em = Date.now(); dd.lancamentos.push(l); novos++; }
   }
   dd.lancamentos.sort((a, b) => a.data.localeCompare(b.data));
   if (novos) { const ult = dd.lancamentos[dd.lancamentos.length - 1]; mesDinheiro = ult.data.slice(0, 7) > L.hoje().slice(0, 7) ? L.hoje().slice(0, 7) : ult.data.slice(0, 7); }
-  await api.salvar(dados);
+  await salvarDinheiro(false);
   render();
   avisar((novos ? novos + ' lançamentos novos' : 'Nada novo') + (lidos - novos > 0 ? ' (' + (lidos - novos) + ' já estavam)' : '') + (ruins.length ? '. Não reconheci: ' + ruins.join(', ') : '.'));
 }
@@ -673,17 +689,18 @@ async function sincronizar() {
   const copia = JSON.parse(JSON.stringify(dados.tarefas));
   const pedido = { link: dados.config.planilhaLink, chave: dados.config.planilhaChave };
   let r = await api.planilha(pedido);
-  let resultado = null, textoHab = '';
+  let resultado = null, textoHab = '', textoDin = '';
   const mudHab = Object.assign({}, dados.habitos.mud);
   // o dia a dia viaja numa linha própria, que nunca aparece como tarefa
-  const separar = (lista) => { const l = lista.find((t) => t.id === H.LINHA); textoHab = l ? String(l.notas || '') : ''; return lista.filter((t) => t.id !== H.LINHA); };
+  const separar = (lista) => { const l = lista.find((t) => t.id === H.LINHA); textoHab = l ? String(l.notas || '') : ''; textoDin = D.deLinhas(lista.filter((t) => D.LINHA.test(t.id))); return lista.filter((t) => t.id !== H.LINHA && !D.LINHA.test(t.id)); };
   if (r.ok) {
     r.tarefas = separar(r.tarefas);
     const habNovo = H.paraTexto(H.juntar(JSON.parse(JSON.stringify(dados.habitos)), textoHab));
+    const dinNovo = D.paraTexto(D.juntar(JSON.parse(JSON.stringify(din())), textoDin));
     resultado = L.mesclar(r.tarefas.map(L.daPlanilha).filter(Boolean), copia, new Set(Object.keys(alt)), new Set(Object.keys(exc)));
-    if (Object.keys(alt).length || Object.keys(exc).length || habNovo !== textoHab) {
+    if (Object.keys(alt).length || Object.keys(exc).length || habNovo !== textoHab || dinNovo !== textoDin) {
       const linhaHab = { id: H.LINHA, titulo: 'Dia a dia (não apagar)', area: 'Agenda', data: '', hora: '', situacao: 'Feito', concluida: '', notas: habNovo, repete: '', feitosEm: '' };
-      r = await api.planilha(Object.assign({}, pedido, { tarefas: resultado.map(L.paraPlanilha).concat(linhaHab) }));
+      r = await api.planilha(Object.assign({}, pedido, { tarefas: resultado.map(L.paraPlanilha).concat(linhaHab, D.paraLinhas(dinNovo)) }));
       if (r.ok) r.tarefas = separar(r.tarefas);
       resultado = r.ok ? L.mesclar(r.tarefas.map(L.daPlanilha).filter(Boolean), resultado, new Set(), new Set()) : null;
     }
@@ -696,6 +713,7 @@ async function sincronizar() {
     const hs = dados.habitos;
     for (const [k, g] of Object.entries(mudHab)) if (hs.mud && hs.mud[k] === g) delete hs.mud[k];
     if (textoHab) { H.juntar(hs, textoHab); hs.ligado = true; }
+    if (textoDin) D.juntar(din(), textoDin);
     await api.salvar(dados);
     render();
     const temRotina = dados.tarefas.some(L.rotina);
@@ -709,6 +727,21 @@ function ligarPlanilha() {
   f.link.value = dados.config.planilhaLink || ''; f.chave.value = dados.config.planilhaChave || '';
   $('#planilha-erro').textContent = '';
   dlg.showModal();
+}
+// colou o aviso inteiro da planilha ("Chave: ... Link: ...")? separa sozinho
+$('#form-planilha').addEventListener('input', (e) => {
+  const f = $('#form-planilha'), v = e.target.value;
+  const link = v.match(/https:\/\/script\.google\.com\/\S+?\/exec/), chave = v.match(/Chave:\s*([0-9a-f]{32})/i);
+  if (link && link[0] !== v) f.link.value = link[0]; else if (chave && e.target === f.link) f.link.value = '';
+  if (chave) f.chave.value = chave[1];
+});
+/** PC: mostra o QR code que liga o celular. O link e a chave vão depois do #, que o navegador não manda para site nenhum. */
+function ligarCelularQr() {
+  if (!window.QR || !$('#dlg-qr')) return;
+  if (!planilhaLigada()) { ligarPlanilha(); return; }
+  const c = dados.config;
+  $('#qr').innerHTML = window.QR('https://davirobox2306.github.io/agenda-do-davi/#ligar=' + encodeURIComponent(c.planilhaLink) + '&' + encodeURIComponent(c.planilhaChave));
+  $('#dlg-qr').showModal();
 }
 $('#form-planilha').addEventListener('submit', async (e) => {
   if (!e.submitter || e.submitter.value !== 'ok') return;
@@ -726,7 +759,8 @@ $('#form-planilha').addEventListener('submit', async (e) => {
   await api.salvar(dados);
   $('#dlg-planilha').close();
   avisar('Planilha ligada: ' + r.tarefas.length + ' tarefas lá.');
-  sincronizar();
+  await sincronizar();
+  ligarCelularQr();
 });
 
 // ------------------------------------------------------------ avisos
@@ -958,6 +992,7 @@ function ligarEventos() {
     const a = e.target.dataset.cfg; if (!a) return;
     fecharMenus();
     if (a === 'planilha') ligarPlanilha();
+    if (a === 'qr') ligarCelularQr();
     if (a === 'windows') {
       const agora = !(await api.iniciarComWindows());
       await api.iniciarComWindows(agora);
@@ -989,6 +1024,7 @@ function ligarEventos() {
         case 'excluir': excluir(id); break;
         case 'alternar-dia': alternar(b.dataset.id, b.dataset.dia); break;
         case 'nova-no-dia': editar(L.nova({ data: b.dataset.dia }), true); break;
+        case 'ligar': ligarPlanilha(); break;
         case 'sem-ant': semanaVista = L.somar(semanaVista, -7); render(); break;
         case 'sem-prox': semanaVista = L.somar(semanaVista, 7); render(); break;
         case 'sem-esta': semanaVista = L.segunda(L.hoje()); render(); break;
@@ -1004,7 +1040,7 @@ function ligarEventos() {
         case 'din-importar': $('#arquivo-csv').click(); break;
         case 'din-apagar':
           if (confirm('Apagar todos os lançamentos importados? As categorias que você corrigiu ficam guardadas. Dá para importar os CSV de novo depois.')) {
-            din().lancamentos = []; api.salvar(dados); renderDinheiro(); avisar('Lançamentos apagados.');
+            din().lancamentos = []; din().limpo = Date.now(); salvarDinheiro(false); renderDinheiro(); avisar('Lançamentos apagados.');
           }
           break;
       }
@@ -1051,12 +1087,12 @@ function ligarEventos() {
     if (n >= 0) { e.preventDefault(); mostrar(['hoje', 'semana', 'tarefas', 'rotina', 'dinheiro', 'relatorio'][n]); }
   });
   api.aoEvento('nova-tarefa', () => { mostrar('hoje'); $('#campo').focus(); });
-  api.aoEvento('janela-focada', () => { if (L.hoje() !== diaVisto) render(); if (Date.now() - ultimaSync > 60000) sincronizar(); });
+  api.aoEvento('janela-focada', () => { if (L.hoje() !== diaVisto) render(); if (Date.now() - ultimaSync > 15000) sincronizar(); });
   api.aoEvento('vai-sair', () => { sairComCuidado(); });
   $('#arquivo-csv').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importarArquivos(fs); });
   document.addEventListener('change', (e) => {
     const s = e.target.closest('select[data-cat]');
-    if (s) { din().regras[s.dataset.cat] = s.value; api.salvar(dados); renderDinheiro(); avisar('Agora "' + s.value + '" para esse tipo de lançamento.'); return; }
+    if (s) { din().regras[s.dataset.cat] = s.value; salvarDinheiro(true); renderDinheiro(); avisar('Agora "' + s.value + '" para esse tipo de lançamento.'); return; }
     const ps = e.target.closest('input[data-peso]');
     if (ps) {
       const x = acharHabito(ps.dataset.peso);
@@ -1064,7 +1100,7 @@ function ligarEventos() {
       return;
     }
     const i = e.target.closest('input[data-din]');
-    if (i) { const n = Math.round(Number(i.value)); din()[i.dataset.din] = n >= 0 && n <= 100 ? n : 0; api.salvar(dados); renderDinheiro(); }
+    if (i) { const n = Math.round(Number(i.value)); din()[i.dataset.din] = n >= 0 && n <= 100 ? n : 0; salvarDinheiro(true); renderDinheiro(); }
   });
   api.aoEvento('dados-externos', dadosExternos);
   api.aoEvento('painel-acao', acaoDoPainel);

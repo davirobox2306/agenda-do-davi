@@ -253,3 +253,8 @@ dialog .check { flex-direction: row; align-items: center; color: var(--texto); f
 .fixo button.sim, .fixo button.sim:hover { background: var(--cor); border-color: var(--cor); color: #0E0F10; }
 .fixo button.nao, .fixo button.nao:hover { background: #5B6068; border-color: #5B6068; color: #fff; }
 .fixo button:disabled { opacity: .3; cursor: default; }
+
+.falta-ligar { display: flex; align-items: center; gap: 14px; background: #2A2618; border: 1.5px solid var(--amarelo); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.45; }
+.falta-ligar div { flex: 1; min-width: 0; }
+.falta-ligar .botao { flex: none; }
+#qr svg { display: block; width: 300px; height: 300px; margin: 12px auto; background: #fff; border-radius: 10px; }

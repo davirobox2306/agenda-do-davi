@@ -117,3 +117,6 @@ dialog { overflow-y: auto; }
 .fixo { padding: 6px 6px 6px 13px; gap: 6px; border-radius: 11px; }
 .fixo span { font-size: 14.5px; }
 .fixo button { width: 40px; height: 34px; font-size: 15px; border-radius: 9px; }
+
+/* 1.8.0 */
+.falta-ligar { font-size: 14.5px; }

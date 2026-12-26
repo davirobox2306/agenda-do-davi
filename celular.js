@@ -57,6 +57,25 @@
     if (a === 'instalar' && pedidoInstalar) { pedidoInstalar.prompt(); pedidoInstalar = null; }
   });
 
+  // leu o QR code do PC: liga este celular na mesma planilha, sempre perguntando antes
+  async function ligarPeloQr() {
+    const m = location.hash.match(/^#ligar=([^&]+)&([^&]+)$/); if (!m) return;
+    history.replaceState(null, '', location.pathname); // a chave não fica no endereço
+    let link, chave; try { link = decodeURIComponent(m[1]); chave = decodeURIComponent(m[2]); } catch (e) { return; }
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(link)) { avisar('Esse código não é da agenda.'); return; }
+    if (!confirm('Ligar este celular à agenda do PC? Só confirme se você acabou de ler o código na tela do seu PC.')) return;
+    avisar('Ligando ao PC…');
+    const r = await window.agenda.planilha({ link, chave });
+    if (!r.ok) { avisar('Não deu certo: ' + r.erro); return; }
+    if (dados.config.planilhaLink !== link) dados.habitos.ligado = false;
+    dados.config.planilhaLink = link; dados.config.planilhaChave = chave;
+    await window.agenda.salvar(dados);
+    await sincronizar();
+    render(); avisar('Pronto: celular e PC ligados.');
+  }
+  setTimeout(ligarPeloQr, 600);
+  window.addEventListener('hashchange', ligarPeloQr);
+
   // atalho "Nova tarefa" do ícone
   if (new URLSearchParams(location.search).get('nova')) setTimeout(() => window.agendaDisparar('nova-tarefa'), 400);
 
